@@ -1,0 +1,56 @@
+{
+  "activos": 229,
+  "excluidos": 8,
+  "liquidados_periodo": 7,
+  "cobros": 278,
+  "monto_cobros": 477396,
+  "cobros_hoy_omitidos": 0,
+  "nuevos_creditos": 36,
+  "nuevos_en_cartera": 36,
+  "renovaciones": 23,
+  "suma_saldos": 2916690,
+  "por_dia": {
+    "2026-07-17": {
+      "n": 35,
+      "monto": 51530
+    },
+    "2026-07-18": {
+      "n": 39,
+      "monto": 33825
+    },
+    "2026-07-21": {
+      "n": 57,
+      "monto": 77480
+    },
+    "2026-07-22": {
+      "n": 38,
+      "monto": 140674
+    },
+    "2026-07-23": {
+      "n": 27,
+      "monto": 53688
+    },
+    "2026-07-24": {
+      "n": 36,
+      "monto": 52775
+    },
+    "2026-07-25": {
+      "n": 41,
+      "monto": 54899
+    },
+    "2026-07-27": {
+      "n": 5,
+      "monto": 12525
+    }
+  },
+  "tipo_count": {
+    "SALDO_NO_CUADRA": 40,
+    "SALDO_FORM_ANTES_DE_PAGO": 3,
+    "RENOVACION_CON_SALDO_VIEJO": 23,
+    "SALDO_FINAL_VS_FORM": 31,
+    "FALTA_COBRADOR": 9,
+    "FALTA_DIAS_COBRO": 9
+  },
+  "out": "C:\\Users\\INFORMATICA\\Documents\\CLASE-PROGRAMACION - copia\\CrediCrece_carga_masiva_corte_27072026.xlsx",
+  "out_incons": "C:\\Users\\INFORMATICA\\Documents\\CLASE-PROGRAMACION - copia\\Inconsistencias_completas_corte_27072026.xlsx"
+}

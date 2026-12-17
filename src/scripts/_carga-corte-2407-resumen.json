@@ -1,0 +1,297 @@
+{
+  "activos": 206,
+  "excluidos": 21,
+  "liquidados_periodo": 21,
+  "cobros": 196,
+  "monto_cobros": 357197,
+  "suma_saldos": 2671102,
+  "por_dia": {
+    "2026-07-17": {
+      "n": 35,
+      "monto": 51530
+    },
+    "2026-07-18": {
+      "n": 39,
+      "monto": 33825
+    },
+    "2026-07-21": {
+      "n": 57,
+      "monto": 77480
+    },
+    "2026-07-22": {
+      "n": 38,
+      "monto": 140674
+    },
+    "2026-07-23": {
+      "n": 27,
+      "monto": 53688
+    }
+  },
+  "tipo_count": {
+    "SALDO_FORM_ANTES_DE_PAGO": 3,
+    "SALDO_NO_CUADRA": 4,
+    "COBRO_POST_LIQUIDACION": 3,
+    "SALDO_FINAL_VS_FORM": 5,
+    "LIQUIDADO_PERO_FORM_CON_SALDO": 2
+  },
+  "saldo_no_cuadra": 4,
+  "saldo_no_cuadra_top": [
+    {
+      "n": 3,
+      "tipo": "SALDO_NO_CUADRA",
+      "codigo_cliente": "CC-76",
+      "nombre": "Alex rizo",
+      "campo": "saldo_despues_pago",
+      "valor_esperado": 20730,
+      "valor_formulario": 23020,
+      "diferencia": 2290,
+      "fecha": "2026-07-17",
+      "pago": 2190,
+      "detalle": "Antes sistema C$ 22920; pago C$ 2190 → debería quedar C$ 20730"
+    },
+    {
+      "n": 5,
+      "tipo": "SALDO_NO_CUADRA",
+      "codigo_cliente": "CC-63",
+      "nombre": "Erlinda Hernandez",
+      "campo": "saldo_despues_pago",
+      "valor_esperado": 12600,
+      "valor_formulario": 13600,
+      "diferencia": 1000,
+      "fecha": "2026-07-18",
+      "pago": 1500,
+      "detalle": "Antes sistema C$ 14100; pago C$ 1500 → debería quedar C$ 12600"
+    },
+    {
+      "n": 7,
+      "tipo": "SALDO_NO_CUADRA",
+      "codigo_cliente": "CC-30",
+      "nombre": "Marlin Castro",
+      "campo": "saldo_despues_pago",
+      "valor_esperado": 3540,
+      "valor_formulario": 3440,
+      "diferencia": -100,
+      "fecha": "2026-07-21",
+      "pago": 1000,
+      "detalle": "Antes sistema C$ 4540; pago C$ 1000 → debería quedar C$ 3540"
+    },
+    {
+      "n": 11,
+      "tipo": "SALDO_NO_CUADRA",
+      "codigo_cliente": "CC-4",
+      "nombre": "Yahoska Lanuza",
+      "campo": "saldo_despues_pago",
+      "valor_esperado": 3730,
+      "valor_formulario": 3750,
+      "diferencia": 20,
+      "fecha": "2026-07-23",
+      "pago": 100,
+      "detalle": "Antes sistema C$ 3830; pago C$ 100 → debería quedar C$ 3730"
+    }
+  ],
+  "cliente_no_en_carga": [],
+  "pago_mayor": [],
+  "liquidados_detalle": [
+    {
+      "codigo_cliente": "CC-5",
+      "nombre": "VICTOR MANUEL RODRIGUEZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 5475,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-46",
+      "nombre": "KARLA FABIOLA ARAGON LANZA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 12000,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-49",
+      "nombre": "JOSUE MOISES GOMEZ ALVIR",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 1600,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-80",
+      "nombre": "TAMARA VANESA RODRIGUEZ MERCADO",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 17500,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-118",
+      "nombre": "SAYRA YANIBA ALTAMIRANO RIVERA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 89190,
+      "fecha_cancelacion": "2026-07-22",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-143",
+      "nombre": "ANA MARIA LOPEZ GONZALEZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 865,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-144",
+      "nombre": "YUBELKA YUGEYDI SEVILLA ARCE",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 1880,
+      "fecha_cancelacion": "2026-07-22",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-150",
+      "nombre": "OLIVEYDA SOLORZANO",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 3200,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-153",
+      "nombre": "LUIS FERNANDO AMADOR LEON",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 3900,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-160",
+      "nombre": "ANA FABIOLA DAVILA HERNANDEZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 2040,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-172",
+      "nombre": "REINA ISABEL ESPINOZA GUTIERREZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 1375,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-182",
+      "nombre": "AYDALINA ALFARO",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 17020,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-199",
+      "nombre": "NORMA ELENA LANUZA GARCIA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 1640,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-205",
+      "nombre": "MARINA AZUCENA GARCIA GARCIA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 4510,
+      "fecha_cancelacion": "2026-07-22",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-209",
+      "nombre": "KATIA MELISSA ALVAREZ URBINA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 3150,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-219",
+      "nombre": "NORMA ELENA LANUZA GARCIA",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 1500,
+      "fecha_cancelacion": "2026-07-23",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-220",
+      "nombre": "VERONICA HERNANDEZ RUIZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 3760,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-24",
+      "nombre": "MERY ALEYDA ACEVEDO CASTELLON",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 3450,
+      "fecha_cancelacion": "2026-07-17",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-68",
+      "nombre": "DENIS ANTONIO PEREZ PEREZ",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 8255,
+      "fecha_cancelacion": "2026-07-21",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    },
+    {
+      "codigo_cliente": "CC-134",
+      "nombre": "LISBANIA ELIZABETH RUBIO (Hermana)",
+      "marca": "CANCELADO",
+      "estado": "PAGADO",
+      "saldo": 0,
+      "monto_pagado_periodo": 7800,
+      "fecha_cancelacion": "2026-07-17",
+      "motivo": "liquidado_con_cobros_17_a_23"
+    }
+  ],
+  "out": "C:\\Users\\INFORMATICA\\Documents\\CLASE-PROGRAMACION - copia\\CrediCrece_carga_masiva_corte_24072026.xlsx"
+}

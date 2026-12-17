@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.local
+.env.nuevo
+.env.*.local
+backups/*.sql
+output/
+*.log
+.DS_Store
+coverage/
+dist/
+.vercel
+.env*

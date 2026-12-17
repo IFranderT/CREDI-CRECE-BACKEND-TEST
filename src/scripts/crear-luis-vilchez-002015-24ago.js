@@ -1,0 +1,206 @@
+/**
+ * Cliente nuevo · Luis de Jesús Vílchez Escalante · recibo 002015
+ * 24-ago-2026 · C$ 8,000 · 30% · 12 sem · días 15 y 30 · Cobrador 2
+ *
+ *   node src/scripts/crear-luis-vilchez-002015-24ago.js
+ */
+require('dotenv').config({ path: require('path').join(__dirname, '../../.env.nuevo') });
+const { v4: uuidv4 } = require('uuid');
+const { getConnection, pool, query } = require('../config/db');
+const { calcularCuotaYDistribucion } = require('../utils/finanzasNube');
+const { nextClienteId } = require('../utils/clienteId');
+const { sincronizarRutaClienteAsignado } = require('../utils/rutas');
+const { bumpCarteraVersion } = require('../utils/carteraVersion');
+const { validarCedula } = require('../utils/cedulaNic');
+
+const RECIBO = '002015';
+const FECHA = '2026-08-24 12:00:00';
+const MONTO = 8000;
+const TASA_MENSUAL = 0.1;
+const PLAZO = 12;
+const PCT_GLOBAL = 0.3;
+const DIAS = [15, 30];
+const COB2 = 'COB-mq879qxc';
+const ADMIN = 'USER-ADMIN-1';
+const SALDO_ESPERADO = 10400;
+
+const CLIENTE = {
+  nombre_completo: 'LUIS DE JESUS VILCHEZ ESCALANTE',
+  primer_nombre: 'LUIS',
+  segundo_nombre: 'DE JESUS',
+  primer_apellido: 'VILCHEZ',
+  segundo_apellido: 'ESCALANTE',
+  cedula: '161-020999-0003D',
+  telefono: '58504562',
+  direccion: 'De la Petronic salida sur 100 mts al sur, 25 mts al este, Estelí',
+  actividad_economica: 'Obrero de auto lavado',
+};
+
+const money = (n) => Number(Number(n || 0).toFixed(2));
+
+(async () => {
+  const yaRecibo = await query(
+    `SELECT id, cliente_id, estado FROM Prestamos
+     WHERE numero_recibo_fisico = ? AND deleted_at IS NULL LIMIT 1`,
+    [RECIBO]
+  );
+  if (yaRecibo.length) {
+    console.log('Ya existe recibo', RECIBO, yaRecibo[0]);
+    await pool.end();
+    return;
+  }
+
+  const valCed = validarCedula(CLIENTE.cedula, { tipo: 'nacional', requerido: true });
+  if (!valCed.ok) throw new Error(valCed.error);
+
+  const yaNombre = await query(
+    `SELECT id, nombre_completo, cedula FROM Clientes
+     WHERE deleted_at IS NULL
+       AND (cedula = ? OR nombre_completo LIKE ? OR telefono = ?)
+     LIMIT 1`,
+    [valCed.cedula, '%VILCHEZ%ESCALANTE%', CLIENTE.telefono]
+  );
+  if (yaNombre.length) {
+    console.log('Ya existe cliente', yaNombre[0]);
+    await pool.end();
+    return;
+  }
+
+  const calc = calcularCuotaYDistribucion(MONTO, PLAZO, DIAS, TASA_MENSUAL, {
+    tipo_frecuencia: 'DIAS_MES',
+  });
+  const totalEsp = money(MONTO * (1 + PCT_GLOBAL));
+  if (Math.abs(calc.montoTotalPagar - totalEsp) > 0.5) {
+    throw new Error(`total calc ${calc.montoTotalPagar} != ${totalEsp}`);
+  }
+  if (Math.abs(calc.tasaInteresAplicada - PCT_GLOBAL) > 0.001) {
+    throw new Error(`tasa calc ${calc.tasaInteresAplicada} != ${PCT_GLOBAL}`);
+  }
+
+  const cob2 = await query(`SELECT id, nombre_completo FROM Usuarios WHERE id = ? LIMIT 1`, [COB2]);
+  if (!cob2.length) throw new Error('Cobrador 2 no encontrado');
+
+  const conn = await getConnection();
+  const prestamoId = uuidv4();
+  let codigo;
+  try {
+    await conn.beginTransaction();
+    codigo = await nextClienteId(conn);
+    const [taken] = await conn.execute('SELECT id FROM Clientes WHERE id = ?', [codigo]);
+    if (taken.length) codigo = await nextClienteId(conn);
+
+    await conn.execute(
+      `INSERT INTO Clientes (
+        id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
+        nombre_completo, cedula, documento_tipo, telefono, direccion, actividad_economica,
+        cobrador_id, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'nacional', ?, ?, ?, ?, 1)`,
+      [
+        codigo,
+        CLIENTE.primer_nombre,
+        CLIENTE.segundo_nombre,
+        CLIENTE.primer_apellido,
+        CLIENTE.segundo_apellido,
+        CLIENTE.nombre_completo,
+        valCed.cedula,
+        CLIENTE.telefono,
+        CLIENTE.direccion,
+        CLIENTE.actividad_economica,
+        COB2,
+      ]
+    );
+
+    await conn.execute(
+      `INSERT INTO Prestamos (
+        id, cliente_id, monto_desembolsado, plazo_semanas, tasa_interes_aplicada,
+        cuota_semanal_base, monto_total_pagar, saldo_pendiente, frecuencia_semana,
+        dias_de_cobro, periodicidad, estado, fecha_desembolso, numero_recibo_fisico,
+        cobrador_registro_id, cobrador_entrega_id, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DIAS_MES', 'Activo', ?, ?, ?, ?, 1)`,
+      [
+        prestamoId,
+        codigo,
+        MONTO,
+        PLAZO,
+        calc.tasaInteresAplicada,
+        calc.cuotaSemanalBase,
+        calc.montoTotalPagar,
+        calc.montoTotalPagar,
+        calc.frecuenciaSemanal,
+        JSON.stringify(DIAS),
+        FECHA,
+        RECIBO,
+        ADMIN,
+        COB2,
+      ]
+    );
+
+    await sincronizarRutaClienteAsignado(codigo, COB2, cob2[0].nombre_completo, conn);
+    await conn.commit();
+  } catch (e) {
+    try {
+      await conn.rollback();
+    } catch {
+      /* */
+    }
+    throw e;
+  } finally {
+    conn.release();
+  }
+
+  try {
+    await bumpCarteraVersion(null, [COB2]);
+  } catch (e) {
+    console.warn('bump omitido', e.message);
+  }
+
+  const ver = await query(
+    `SELECT c.id, c.nombre_completo, c.cedula, c.telefono, c.direccion, c.actividad_economica,
+            u.nombre_completo AS cobrador,
+            p.id AS prestamo_id, p.numero_recibo_fisico, p.monto_desembolsado, p.plazo_semanas,
+            p.tasa_interes_aplicada, p.cuota_semanal_base, p.monto_total_pagar,
+            p.saldo_pendiente, p.dias_de_cobro, p.periodicidad, p.fecha_desembolso
+     FROM Clientes c
+     JOIN Prestamos p ON p.cliente_id = c.id AND p.estado = 'Activo' AND p.deleted_at IS NULL
+     LEFT JOIN Usuarios u ON u.id = c.cobrador_id
+     WHERE c.id = ?`,
+    [codigo]
+  );
+
+  const row = ver[0];
+  if (!row || Math.abs(money(row.saldo_pendiente) - SALDO_ESPERADO) > 1) {
+    throw new Error(`saldo final ${row?.saldo_pendiente} != ${SALDO_ESPERADO}`);
+  }
+
+  console.log(
+    JSON.stringify(
+      {
+        ok: true,
+        codigo: row.id,
+        cliente: row.nombre_completo,
+        cedula: row.cedula,
+        telefono: row.telefono,
+        direccion: row.direccion,
+        actividad: row.actividad_economica,
+        cobrador: row.cobrador,
+        recibo: row.numero_recibo_fisico,
+        fecha_desembolso: row.fecha_desembolso,
+        monto: money(row.monto_desembolsado),
+        tasa_pct: money(Number(row.tasa_interes_aplicada) * 100),
+        plazo: Number(row.plazo_semanas),
+        total: money(row.monto_total_pagar),
+        cuota_semanal: money(row.cuota_semanal_base),
+        cuota_visita: calc.cuotaPorDiaDeCobro,
+        saldo: money(row.saldo_pendiente),
+        dias: row.dias_de_cobro,
+        prestamo_id: row.prestamo_id,
+      },
+      null,
+      2
+    )
+  );
+  await pool.end();
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
