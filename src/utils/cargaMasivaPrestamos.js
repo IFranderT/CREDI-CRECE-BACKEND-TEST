@@ -218,6 +218,7 @@ function normalizarFila(raw, indice) {
   const documento_tipo = parseDocumentoTipo(
     src.documento_tipo ?? src.tipo_documento ?? src.tipo_doc
   );
+  const clasificacion_credito = txt(src.clasificacion_credito)?.toUpperCase() || null;
   const valCed = validarCedula(txt(src.cedula), { tipo: documento_tipo, requerido: false });
   const cedula = valCed.cedula || null;
   const codigoParsed = parseCodigoCliente(
@@ -286,6 +287,7 @@ function normalizarFila(raw, indice) {
     codigo_cliente: codigoParsed ? codigoParsed.id : null,
     codigo_cliente_n: codigoParsed ? codigoParsed.n : null,
     documento_tipo,
+    clasificacion_credito,
     primer_nombre,
     segundo_nombre,
     primer_apellido,
@@ -323,6 +325,9 @@ function validarFilaCampos(fila) {
   if (!v.ok) errores.push(v.error);
   // Sin cédula: se crea cliente nuevo con código SINDOC-{id} (no se reutiliza uno existente).
   if (!fila.nombre_completo) errores.push('Nombre requerido (nombre_completo o primer_nombre + primer_apellido)');
+  if (fila.clasificacion_credito && !['A', 'B', 'C'].includes(fila.clasificacion_credito)) {
+    errores.push('clasificacion_credito debe ser A, B o C');
+  }
   if (!fila.cobrador_email && !fila.cobrador_id) errores.push('cobrador_email o cobrador_id requerido');
   if (!fila.monto_desembolsado || fila.monto_desembolsado <= 0) errores.push('monto_desembolsado invalido');
   if (!fila.plazo_semanas || fila.plazo_semanas < 1 || fila.plazo_semanas > 520) errores.push('plazo_semanas invalido (1-520)');
@@ -908,6 +913,7 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
         latitud: fila.latitud,
         longitud: fila.longitud,
         cobrador_id: fila.cobrador_id,
+        clasificacion_credito: fila.clasificacion_credito,
       });
     } else {
       clienteId = idPrevisto.get(fila);
@@ -932,6 +938,7 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
         latitud: fila.latitud,
         longitud: fila.longitud,
         cobrador_id: fila.cobrador_id,
+        clasificacion_credito: fila.clasificacion_credito,
       });
     }
 
@@ -998,9 +1005,9 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
         insert: `INSERT INTO Clientes (
           id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
           nombre_completo, cedula, documento_tipo, telefono, direccion, actividad_economica,
-          latitud, longitud, cobrador_id, is_synced
+          latitud, longitud, cobrador_id, clasificacion_credito, is_synced
         )`,
-        placeholder: '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
+        placeholder: '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
         values: (c) => [
           c.id,
           c.primer_nombre,
@@ -1016,6 +1023,7 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
           c.latitud,
           c.longitud,
           c.cobrador_id,
+          c.clasificacion_credito || 'C',
         ],
       },
       clientesInsert,
@@ -1031,7 +1039,8 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
         telefono = COALESCE(?, telefono), direccion = COALESCE(?, direccion),
         actividad_economica = COALESCE(?, actividad_economica),
         latitud = COALESCE(?, latitud), longitud = COALESCE(?, longitud),
-        cobrador_id = ?, updated_at = NOW()
+        cobrador_id = ?,
+        clasificacion_credito = COALESCE(?, clasificacion_credito), updated_at = NOW()
        WHERE id = ?`,
       [
         c.primer_nombre,
@@ -1046,6 +1055,7 @@ async function importarFilasEnLote(conn, preparadas, mapa) {
         c.latitud,
         c.longitud,
         c.cobrador_id,
+        c.clasificacion_credito,
         c.id,
       ]
     );
@@ -1210,7 +1220,7 @@ async function importarUnaFila(conn, fila, ctx) {
         telefono = COALESCE(?, telefono), direccion = COALESCE(?, direccion),
         actividad_economica = COALESCE(?, actividad_economica),
         latitud = COALESCE(?, latitud), longitud = COALESCE(?, longitud),
-        cobrador_id = ?, updated_at = NOW()
+        cobrador_id = ?, clasificacion_credito = COALESCE(?, clasificacion_credito), updated_at = NOW()
        WHERE id = ?`,
       [
         fila.primer_nombre,
@@ -1225,6 +1235,7 @@ async function importarUnaFila(conn, fila, ctx) {
         fila.latitud,
         fila.longitud,
         fila.cobrador_id,
+        fila.clasificacion_credito,
         clienteId,
       ]
     );
@@ -1238,8 +1249,8 @@ async function importarUnaFila(conn, fila, ctx) {
       `INSERT INTO Clientes (
         id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
         nombre_completo, cedula, documento_tipo, telefono, direccion, actividad_economica,
-        latitud, longitud, cobrador_id, is_synced
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        latitud, longitud, cobrador_id, clasificacion_credito, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         clienteId,
         fila.primer_nombre,
@@ -1255,6 +1266,7 @@ async function importarUnaFila(conn, fila, ctx) {
         fila.latitud,
         fila.longitud,
         fila.cobrador_id,
+        fila.clasificacion_credito || 'C',
       ]
     );
   }
@@ -1445,6 +1457,7 @@ module.exports = {
     'codigo_cliente',
     'cedula',
     'documento_tipo',
+    'clasificacion_credito',
     'primer_nombre',
     'primer_apellido',
     'segundo_nombre',

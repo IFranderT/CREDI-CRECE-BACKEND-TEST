@@ -66,10 +66,10 @@ async function seedDemo() {
         `INSERT INTO Clientes (
           id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
           nombre_completo, cedula, telefono, direccion, actividad_economica,
-          latitud, longitud, is_synced
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+          latitud, longitud, clasificacion_credito, is_synced
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
         [id, d.primer_nombre, d.segundo_nombre, d.primer_apellido, d.segundo_apellido,
-          nc, d.cedula, d.telefono, d.direccion, d.actividad_economica, d.latitud, d.longitud]
+          nc, d.cedula, d.telefono, d.direccion, d.actividad_economica, d.latitud, d.longitud, 'C']
       );
 
       const calc = calcPrestamo(d.monto, d.plazo);

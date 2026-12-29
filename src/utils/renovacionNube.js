@@ -37,6 +37,49 @@ async function ejecutarRenovacionAtomica(conn, opts) {
   const { prestamo_anterior_id, nuevo_prestamo, log = {}, operador = {}, pago_id = null } = opts;
   const np = nuevo_prestamo || {};
   const operadorId = operador?.id || np.cobrador_registro_id || null;
+  const clasificacionCliente = np.clasificacion_credito == null || String(np.clasificacion_credito).trim() === ''
+    ? 'C'
+    : String(np.clasificacion_credito).trim().toUpperCase();
+  if (!['A', 'B', 'C'].includes(clasificacionCliente)) {
+    const err = new Error('La clasificación debe ser A, B o C.');
+    err.status = 400;
+    throw err;
+  }
+
+  const semanasProrrogaSolicitadas = Math.max(
+    0,
+    Math.floor(Number(np.semanas_prorroga ?? log.semanas_prorroga ?? 0))
+  );
+  if (semanasProrrogaSolicitadas > 0) {
+    const err = new Error(
+      'Las renovaciones se crean sin prórroga. El administrador puede agregarla después.'
+    );
+    err.status = 400;
+    throw err;
+  }
+  const plazoBaseSolicitado = Number(np.plazo_base_semanas);
+  const plazoTotalSolicitado = Number(np.plazo_semanas);
+  if (
+    Number.isFinite(plazoBaseSolicitado) && plazoBaseSolicitado > 0 &&
+    Number.isFinite(plazoTotalSolicitado) && plazoTotalSolicitado > 0 &&
+    plazoBaseSolicitado !== plazoTotalSolicitado
+  ) {
+    const err = new Error(
+      'Las renovaciones se crean con plazo base completo; la prórroga se agrega después.'
+    );
+    err.status = 400;
+    throw err;
+  }
+  const frecuenciaNueva = resolverFrecuenciaCobro({
+    tipo_frecuencia: np.tipo_frecuencia || np.periodicidad,
+    dias_de_cobro: np.dias_de_cobro,
+    dias_mes: np.dias_mes,
+  });
+  if (frecuenciaNueva.tipo !== 'SEMANAL') {
+    const err = new Error('Las renovaciones nuevas solo pueden tener cobro semanal.');
+    err.status = 400;
+    throw err;
+  }
 
   const fechaOp = resolverFechaOperacion(
     np.fecha_desembolso || log.fecha_renovacion || null,
@@ -292,6 +335,12 @@ async function ejecutarRenovacionAtomica(conn, opts) {
       operadorId,
       entregaId,
     ]
+  );
+
+  await conn.execute(
+    `UPDATE Clientes SET clasificacion_credito = COALESCE(clasificacion_credito, ?)
+     WHERE id = ?`,
+    [clasificacionCliente, np.cliente_id || ant.cliente_id]
   );
 
   if (semanasProrroga >= 1) {

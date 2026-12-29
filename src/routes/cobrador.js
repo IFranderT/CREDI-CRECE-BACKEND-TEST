@@ -29,7 +29,6 @@ const {
 } = require('../utils/registrarPagoNube');
 const { capMontoAlSaldo } = require('../utils/cobroMontos');
 const { calcularLiquidacionAnticipada } = require('../utils/finanzasNube');
-const { aplicarProrrogaEnNube } = require('../utils/prorrogasNube');
 const { ejecutarRenovacionAtomica } = require('../utils/renovacionNube');
 const { enriquecerPrestamosConRenovacion } = require('../utils/enriquecerRenovacionPrestamo');
 const { resolverFrecuenciaCobro } = require('../utils/frecuenciaCobro');
@@ -621,6 +620,13 @@ async function pushSync(req, res) {
           continue;
         }
         const nc = nombreCompleto(c);
+        const clasificacionRaw = c.clasificacion_credito == null || String(c.clasificacion_credito).trim() === ''
+          ? null
+          : String(c.clasificacion_credito).trim().toUpperCase();
+        if (clasificacionRaw && !['A', 'B', 'C'].includes(clasificacionRaw)) {
+          errores.push({ tipo: 'cliente', id: c.id, error: 'La clasificación debe ser A, B o C.' });
+          continue;
+        }
         let cobId = c.cobrador_id || cobradorId || null;
         if (cobId) {
           const [cobOk] = await conn.execute(
@@ -650,6 +656,7 @@ async function pushSync(req, res) {
               primer_nombre = ?, segundo_nombre = ?, primer_apellido = ?, segundo_apellido = ?,
               nombre_completo = ?, cedula = ?, documento_tipo = ?, telefono = ?, direccion = ?,
               actividad_economica = ?,
+              clasificacion_credito = COALESCE(clasificacion_credito, ?),
               latitud = COALESCE(?, latitud), longitud = COALESCE(?, longitud),
               latitud_cobro = COALESCE(?, latitud_cobro), longitud_cobro = COALESCE(?, longitud_cobro),
               cobrador_id = COALESCE(?, cobrador_id), is_synced = 1, updated_at = NOW()
@@ -659,6 +666,7 @@ async function pushSync(req, res) {
               c.primer_apellido || null, c.segundo_apellido || null,
               nc, cedulaFinal, tipoDoc, c.telefono || null, c.direccion || null,
               c.actividad_economica || null,
+              clasificacionRaw,
               coord(c.latitud), coord(c.longitud), coord(c.latitud_cobro), coord(c.longitud_cobro),
               cobId, cloudId,
             ]
@@ -681,15 +689,15 @@ async function pushSync(req, res) {
             `INSERT INTO Clientes (
               id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
               nombre_completo, cedula, documento_tipo, telefono, direccion, actividad_economica,
-              latitud, longitud, cobrador_id, is_synced
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+              latitud, longitud, cobrador_id, clasificacion_credito, is_synced
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
             [
               clientId,
               c.primer_nombre || null, c.segundo_nombre || null,
               c.primer_apellido || null, c.segundo_apellido || null,
               nc, cedulaFinal, tipoDoc, c.telefono || null, c.direccion || null,
               c.actividad_economica || null,
-              coord(c.latitud), coord(c.longitud), cobId,
+              coord(c.latitud), coord(c.longitud), cobId, clasificacionRaw || 'C',
             ]
           );
           idMapClientes[c.id] = clientId;
@@ -779,6 +787,16 @@ async function pushSync(req, res) {
             dias_mes: p.dias_mes,
           }).periodicidad || 'SEMANAL';
 
+        const [ex] = await conn.execute('SELECT id FROM Prestamos WHERE id = ?', [p.id]);
+        if (!ex.length && periodicidadPrestamo !== 'SEMANAL') {
+          throw new Error('Los créditos nuevos solo pueden tener cobro semanal.');
+        }
+        if (!ex.length && Number(p.semanas_prorroga || 0) > 0) {
+          throw new Error(
+            'Los créditos nuevos se crean sin prórroga. El administrador puede agregarla después.'
+          );
+        }
+
         if (p.renovacion_previa_id) {
           await conn.execute(
             `UPDATE Prestamos SET estado = 'Pagado', saldo_pendiente = 0, is_synced = 1, updated_at = NOW()
@@ -800,7 +818,6 @@ async function pushSync(req, res) {
           }
         }
 
-        const [ex] = await conn.execute('SELECT id FROM Prestamos WHERE id = ?', [p.id]);
         if (ex.length) {
           // Nunca aceptar saldo_pendiente del teléfono en UPDATE: la nube manda
           // (total − SUM(Pagos)). Evita que un saldo local viejo reinsufle el crédito.
@@ -1993,35 +2010,10 @@ async function listPrestamosCobrador(req, res) {
 }
 
 async function aplicarProrrogaCobrador(req, res) {
-  const conn = await getConnection();
-  try {
-    const { cobradorId } = req.params;
-    await exigirUsuarioActivo(cobradorId, conn);
-    const [prest] = await conn.execute(
-      `SELECT p.id FROM Prestamos p
-       JOIN Clientes c ON p.cliente_id = c.id
-       WHERE p.id = ? AND c.cobrador_id = ? AND p.estado = 'Activo' AND p.deleted_at IS NULL
-       LIMIT 1`,
-      [req.body.prestamo_id, cobradorId]
-    );
-    if (!prest.length) {
-      return res.status(403).json({ success: false, message: 'Préstamo no asignado a este cobrador.' });
-    }
-    await conn.beginTransaction();
-    const resultado = await aplicarProrrogaEnNube(conn, {
-      prestamo_id: req.body.prestamo_id,
-      semanas_extra: req.body.semanas_extra,
-      comentario: req.body.comentario || 'Prórroga cobrador',
-      operador_id: req.operadorId || cobradorId,
-    });
-    await conn.commit();
-    return res.json({ success: true, data: resultado });
-  } catch (e) {
-    await conn.rollback();
-    return res.status(400).json({ success: false, message: e.message });
-  } finally {
-    conn.release();
-  }
+  return res.status(403).json({
+    success: false,
+    message: 'Solo el administrador puede autorizar y registrar prórrogas.',
+  });
 }
 
 async function pagosPorFecha(req, res) {

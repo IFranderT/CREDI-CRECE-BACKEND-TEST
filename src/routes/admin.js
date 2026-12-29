@@ -99,6 +99,9 @@ const camposCliente = (c) => ({
   telefono: c.telefono || null,
   direccion: c.direccion || null,
   actividad_economica: c.actividad_economica || null,
+  clasificacion_credito: c.clasificacion_credito == null || String(c.clasificacion_credito).trim() === ''
+    ? null
+    : String(c.clasificacion_credito).trim().toUpperCase(),
   latitud: c.latitud != null && c.latitud !== '' ? Number(c.latitud) : null,
   longitud: c.longitud != null && c.longitud !== '' ? Number(c.longitud) : null,
   latitud_cobro: c.latitud_cobro != null && c.latitud_cobro !== '' ? Number(c.latitud_cobro) : null,
@@ -195,6 +198,9 @@ async function createCliente(req, res) {
   const conn = await getConnection();
   try {
     const c = camposCliente(req.body);
+    if (c.clasificacion_credito && !['A', 'B', 'C'].includes(c.clasificacion_credito)) {
+      return res.status(400).json({ success: false, message: 'La clasificación debe ser A, B o C.' });
+    }
     if (!c.nombre_completo) {
       return res.status(400).json({ success: false, message: 'Nombre requerido.' });
     }
@@ -207,12 +213,13 @@ async function createCliente(req, res) {
       `INSERT INTO Clientes (
         id, primer_nombre, segundo_nombre, primer_apellido, segundo_apellido,
         nombre_completo, cedula, documento_tipo, telefono, direccion, actividad_economica,
-        latitud, longitud, latitud_cobro, longitud_cobro, cobrador_id, is_synced
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        latitud, longitud, latitud_cobro, longitud_cobro, cobrador_id, clasificacion_credito, is_synced
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       [
         id, c.primer_nombre, c.segundo_nombre, c.primer_apellido, c.segundo_apellido,
         c.nombre_completo, c.cedula, c.documento_tipo, c.telefono, c.direccion, c.actividad_economica,
         c.latitud, c.longitud, c.latitud_cobro, c.longitud_cobro, c.cobrador_id,
+        c.clasificacion_credito || 'C',
       ]
     );
     if (c.cobrador_id) {
@@ -375,7 +382,7 @@ async function getSecuenciaCliente(req, res) {
 async function listPrestamosActivos(req, res) {
   try {
     const rows = await query(
-      `SELECT p.*, c.nombre_completo, c.cedula, c.telefono,
+      `SELECT p.*, c.nombre_completo, c.cedula, c.telefono, c.clasificacion_credito,
               uc.nombre_completo AS cobrador,
               ur.nombre_completo AS cobrador_registro_nombre,
               ue.nombre_completo AS cobrador_entrega_nombre,
@@ -985,6 +992,25 @@ async function crearPrestamo(req, res) {
   const conn = await getConnection();
   try {
     const p = req.body;
+    const claseCliente = p.clasificacion_credito == null || String(p.clasificacion_credito).trim() === ''
+      ? 'C'
+      : String(p.clasificacion_credito).trim().toUpperCase();
+    if (!['A', 'B', 'C'].includes(claseCliente)) {
+      return res.status(400).json({ success: false, message: 'La clasificación debe ser A, B o C.' });
+    }
+    const plazoBaseSolicitado = Number(p.plazo_base_semanas);
+    const plazoTotalSolicitado = Number(p.plazo_semanas);
+    if (
+      Number(p.semanas_prorroga || 0) > 0 ||
+      (Number.isFinite(plazoBaseSolicitado) && plazoBaseSolicitado > 0 &&
+        Number.isFinite(plazoTotalSolicitado) && plazoTotalSolicitado > 0 &&
+        plazoBaseSolicitado !== plazoTotalSolicitado)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Los créditos nuevos se crean sin prórroga. El administrador puede agregarla después.',
+      });
+    }
     const operadorId = p.operador?.id || p.cobrador_registro_id || null;
     const id = p.id || uuidv4();
     const { resolverFechaOperacion } = require('../utils/fechaOperacion');
@@ -996,6 +1022,12 @@ async function crearPrestamo(req, res) {
       dias_mes: p.dias_mes,
       periodicidad: p.periodicidad,
     });
+    if (freqResolved.tipo !== 'SEMANAL') {
+      return res.status(400).json({
+        success: false,
+        message: 'Los créditos nuevos solo pueden tener cobro semanal.',
+      });
+    }
     const diasAgenda = freqResolved.diasParaAgenda || freqResolved.diasSemana || [];
     const diasJson = JSON.stringify(
       diasAgenda.length
@@ -1056,6 +1088,11 @@ async function crearPrestamo(req, res) {
         operadorId,
         p.cobrador_entrega_id || null,
       ]
+    );
+    await conn.execute(
+      `UPDATE Clientes SET clasificacion_credito = COALESCE(clasificacion_credito, ?)
+       WHERE id = ?`,
+      [claseCliente, p.cliente_id]
     );
     // Modelo flexible: no se insertan cuotas de calendario al crear préstamo.
     const [cliRows] = await conn.execute(
@@ -1144,8 +1181,8 @@ async function seedDemoEsteli(req, res) {
       const id = await nextClienteId(conn);
       const nc = `${d.primer_nombre} ${d.primer_apellido}`;
       await conn.execute(
-        `INSERT INTO Clientes (id, primer_nombre, primer_apellido, nombre_completo, cedula, telefono, direccion, actividad_economica, latitud, longitud, is_synced)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO Clientes (id, primer_nombre, primer_apellido, nombre_completo, cedula, telefono, direccion, actividad_economica, latitud, longitud, clasificacion_credito, is_synced)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'C', 1)`,
         [id, d.primer_nombre, d.primer_apellido, nc, d.cedula, d.telefono, d.direccion, d.actividad_economica, d.latitud, d.longitud]
       );
 
@@ -1759,6 +1796,10 @@ async function listPrestamosNuevosRecientes(req, res) {
 
 /** Corrige crédito nuevo sin cobros: monto, base/prórroga, días, cobrador, recibo. */
 async function corregirPrestamo(req, res) {
+  if (
+    Number(req.body?.semanas_prorroga || 0) > 0 &&
+    !(await exigirSoloAdminDueno(req, res, 'Solo el administrador puede agregar prórrogas al corregir un crédito.'))
+  ) return;
   const conn = await getConnection();
   try {
     const prestamoId = req.params.id || req.body?.prestamo_id;
@@ -1809,6 +1850,18 @@ async function corregirRenovacion(req, res) {
   try {
     const prestamoNuevoId = req.params.id || req.body?.prestamo_nuevo_id;
     const operador = req.body?.operador || {};
+    if (req.body?.plazo_semanas != null) {
+      const [actualRows] = await conn.execute(
+        'SELECT plazo_semanas FROM Prestamos WHERE id = ? AND deleted_at IS NULL LIMIT 1',
+        [prestamoNuevoId]
+      );
+      const plazoActual = Number(actualRows[0]?.plazo_semanas || 0);
+      const plazoSolicitado = Number(req.body.plazo_semanas);
+      if (
+        Number.isFinite(plazoSolicitado) && plazoSolicitado > plazoActual &&
+        !(await exigirSoloAdminDueno(req, res, 'Solo el administrador puede extender el plazo con una prórroga.'))
+      ) return;
+    }
     await conn.beginTransaction();
     const out = await corregirRenovacionEnNube(conn, {
       prestamo_nuevo_id: prestamoNuevoId,
@@ -2590,6 +2643,7 @@ async function agregarGarantiasPrestamo(req, res) {
 }
 
 async function aplicarProrroga(req, res) {
+  if (!(await exigirSoloAdminDueno(req, res, 'Solo el administrador puede aplicar prórrogas.'))) return;
   const conn = await getConnection();
   try {
     await conn.beginTransaction();
@@ -2612,6 +2666,7 @@ async function aplicarProrroga(req, res) {
 
 /** Corrige plazo base y/o semanas de prórroga mal marcadas. */
 async function corregirPlazoProrroga(req, res) {
+  if (!(await exigirSoloAdminDueno(req, res, 'Solo el administrador puede corregir prórrogas.'))) return;
   const conn = await getConnection();
   try {
     await conn.beginTransaction();
@@ -2638,6 +2693,10 @@ async function corregirPlazoProrroga(req, res) {
 
 /** Prórroga, mora y/o perdón de saldo (negociación admin). */
 async function negociarCredito(req, res) {
+  if (
+    Number(req.body?.semanas_extra || 0) > 0 &&
+    !(await exigirSoloAdminDueno(req, res, 'Solo el administrador puede aplicar prórrogas.'))
+  ) return;
   const conn = await getConnection();
   try {
     await conn.beginTransaction();

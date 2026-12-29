@@ -7,6 +7,7 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "migrate": "node src/scripts/migrate.js",
+    "migrate:clasificacion-cliente": "node src/scripts/migrate-clasificacion-cliente.js",
     "fix-schema": "node src/scripts/fix-schema.js",
     "seed": "node src/scripts/seed.js",
     "reset-db": "node src/scripts/reset-db.js",
